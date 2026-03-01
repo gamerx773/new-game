@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Dash</title>
+    <style>
+        body { margin: 0; background: #000; color: #0ff; font-family: sans-serif; overflow: hidden; touch-action: none; }
+        canvas { display: block; }
+        #ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); z-index: 10; }
+        #score { position: absolute; top: 20px; width: 100%; text-align: center; font-size: 30px; font-weight: bold; pointer-events: none; }
+    </style>
+</head>
+<body onclick="tapped()" ontouchstart="tapped()">
+
+    <div id="score">0</div>
+    <div id="ui">
+        <h1>CYBER DASH</h1>
+        <p>TAP TO SWITCH SIDES</p>
+        <h2 style="color:#f0f">TAP TO START</h2>
+    </div>
+
+    <canvas id="c"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('ui');
+        const scoreEl = document.getElementById('score');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let active = false, score = 0, speed = 5;
+        let lane = 1; // 0 = Left, 1 = Right
+        let playerX = 0;
+        let obstacles = [];
+
+        // Road positions
+        const L_LANE = canvas.width * 0.3;
+        const R_LANE = canvas.width * 0.7;
+
+        function tapped() {
+            if (!active) {
+                active = true;
+                score = 0;
+                speed = 7;
+                obstacles = [];
+                ui.style.display = 'none';
+                loop();
+            } else {
+                lane = lane === 0 ? 1 : 0; // Switch lanes
+            }
+        }
+
+        function spawn() {
+            if (!active) return;
+            obstacles.push({
+                x: Math.random() > 0.5 ? L_LANE : R_LANE,
+                y: -100,
+                w: 40,
+                h: 80
+            });
+            setTimeout(spawn, Math.max(300, 1000 - (score * 5)));
+        }
+
+        function loop() {
+            if (!active) return;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Road Lines
+            ctx.strokeStyle = '#222';
+            ctx.setLineDash([20, 20]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width/2, 0); ctx.lineTo(canvas.width/2, canvas.height);
+            ctx.stroke();
+
+            // Player Logic
+            let targetX = lane === 0 ? L_LANE : R_LANE;
+            playerX += (targetX - playerX) * 0.2; // Smooth slide
+
+            // Draw Player
+            ctx.fillStyle = '#0ff';
+            ctx.shadowBlur = 15; ctx.shadowColor = '#0ff';
+            ctx.fillRect(playerX - 20, canvas.height - 150, 40, 60);
+            ctx.shadowBlur = 0;
+
+            // Obstacles
+            obstacles.forEach((o, i) => {
+                o.y += speed;
+                ctx.fillStyle = '#f05';
+                ctx.fillRect(o.x - 20, o.y, o.w, o.h);
+
+                // Collision
+                if (o.y > canvas.height - 150 && o.y < canvas.height - 90 && Math.abs(o.x - playerX) < 30) {
+                    active = false;
+                    ui.style.display = 'flex';
+                    document.querySelector('h1').innerText = "CRASHED!";
+                }
+
+                if (o.y > canvas.height) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreEl.innerText = score;
+                    speed += 0.05;
+                }
+            });
+
+            requestAnimationFrame(loop);
+        }
+        
+        spawn();
+    </script>
+</body>
+</html>
